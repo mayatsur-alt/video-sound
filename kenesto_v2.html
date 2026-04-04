@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kenesto – Stop Working in final_v7</title>
+  <style>
+    /* ─── TOKENS ─── */
+    :root {
+      --blue:       #1B3FA0;
+      --blue-mid:   #2855C8;
+      --blue-light: #5580E8;
+      --orange:     #F15A22;
+      --orange-lt:  #FF7A45;
+      --bg:         #07101F;
+      --bg2:        #0D1A30;
+      --white:      #F0F4FF;
+      --gray:       #8899BB;
+      --red:        #E53E3E;
+      --green:      #38A169;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    /* ─── CANVAS ─── */
+    #canvas {
+      position: relative;
+      width: 960px;
+      height: 540px;
+      background: var(--bg);
+      overflow: hidden;
+      border-radius: 12px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.7);
+    }
+
+    /* ─── GRID BG ─── */
+    .bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(27,63,160,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(27,63,160,.06) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+    }
+
+    /* ─── PROGRESS ─── */
+    #prog-track {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: rgba(255,255,255,.08);
+      z-index: 100;
+    }
+    #prog-bar {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--blue-mid), var(--orange));
+      border-radius: 0 2px 2px 0;
+    }
+
+    /* ─── PERSISTENT LOGO ─── */
+    #top-logo {
+      position: absolute;
+      top: 20px; left: 30px;
+      z-index: 80;
+      opacity: 0;
+      transition: opacity .6s ease;
+    }
+    #top-logo.in { opacity: 1; }
+    #top-logo img { height: 32px; width: auto; }
+
+    /* ─── DOTS ─── */
+    #dots {
+      position: absolute;
+      bottom: 52px; left: 50%;
+      transform: translateX(-50%);
+      display: flex; gap: 8px;
+      z-index: 80;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.18);
+      transition: background .3s, transform .3s;
+    }
+    .dot.on { background: var(--orange); transform: scale(1.3); }
+
+    /* ─── SUBTITLES ─── */
+    #subs {
+      position: absolute;
+      bottom: 14px; left: 50%;
+      transform: translateX(-50%);
+      width: 92%;
+      text-align: center;
+      z-index: 90;
+    }
+    #sub-text {
+      display: inline-block;
+      background: rgba(0,0,0,.75);
+      border-radius: 6px;
+      padding: 6px 18px;
+      font-size: 15px;
+      color: var(--white);
+      line-height: 1.5;
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      transition: opacity .3s;
+      max-width: 860px;
+    }
+    #sub-text.show { opacity: 1; }
+
+    /* ─── START OVERLAY ─── */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7,16,31,.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      cursor: pointer;
+      transition: opacity .5s;
+    }
+    #overlay.gone { opacity: 0; pointer-events: none; }
+    #overlay img { height: 64px; width: auto; margin-bottom: 32px; }
+    #play-btn {
+      background: linear-gradient(135deg, var(--blue-mid), var(--blue));
+      border: 2px solid var(--blue-light);
+      border-radius: 50px;
+      padding: 15px 44px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--white);
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: 0 0 40px rgba(40,85,200,.5);
+    }
+    #overlay p { color: var(--gray); font-size: 13px; margin-top: 12px; }
+
+    /* ══════════════════════════════════════════
+       SCENES
+    ══════════════════════════════════════════ */
+    .scene {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .55s ease;
+    }
+    .scene.active { opacity: 1; pointer-events: auto; }
+
+    /* ════════════ SCENE 1 – HOOK ════════════ */
+    #s1 { flex-direction: column; gap: 0; }
+
+    .terminal {
+      background: #0B1525;
+      border: 1px solid rgba(27,63,160,.5);
+      border-radius: 10px;
+      padding: 28px 36px;
+      width: 680px;
+      box-shadow: 0 0 60px rgba(27,63,160,.25);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity .6s ease, transform .6s ease;
+    }
+    .terminal.in { opacity: 1; transform: translateY(0); }
+
+    .term-bar {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 20px;
+    }
+    .term-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .td-red   { background: #FF5F57; }
+    .td-yel   { background: #FEBC2E; }
+    .td-grn   { background: #28C840; }
+
+    .term-prompt {
+      font-family: 'Cascadia Code', 'Courier New', monospace;
+      font-size: 15px;
+      color: var(--gray);
+      margin-bottom: 8px;
+    }
+    .term-filename {
+      font-family: 'Cascadia Code', 'Courier New', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--orange);
+      min-height: 34px;
+    }
+    .cursor {
+      display: inline-block;
+      width: 14px; height: 24px;
+      background: var(--orange);
+      vertical-align: middle;
+      margin-left: 2px;
+      animation: blink .8s step-end infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .s1-files {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .s1-file {
+      font-family: 'Cascadia Code', 'Courier New', monospace;
+      font-size: 13px;
+      color: #4A6080;
+      opacity: 0;
+      transition: opacity .4s ease, color .4s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .s1-file.in { opacity: 1; }
+    .s1-file .badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .b-old  { background: rgba(229,62,62,.2);  color: #FC8181; }
+    .b-new  { background: rgba(56,161,105,.2); color: #68D391; }
+    .b-who  { background: rgba(241,90,34,.2);  color: var(--orange-lt); }
+
+    .s1-hook {
+      margin-top: 28px;
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--white);
+      text-align: center;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity .5s .1s ease, transform .5s .1s ease;
+    }
+    .s1-hook.in { opacity: 1; transform: translateY(0); }
+    .s1-hook span { color: var(--orange); }
+
+    /* ════════════ SCENE 2 – PAIN ════════════ */
+    #s2 {
+      flex-direction: column;
+      gap: 0;
+      padding: 0 60px;
+    }
+
+    .email-grid {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 30px;
+      width: 100%;
+      justify-content: center;
+    }
+    .email-card {
+      background: #0D1A30;
+      border: 1px solid rgba(40,85,200,.3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      width: 200px;
+      opacity: 0;
+      transform: translateY(24px) rotate(var(--rot,0deg));
+      transition: opacity .5s ease, transform .5s ease;
+      flex-shrink: 0;
+    }
+    .email-card.in { opacity: 1; transform: translateY(0) rotate(var(--rot,0deg)); }
+    .email-from { font-size: 11px; color: var(--gray); margin-bottom: 4px; }
+    .email-subj { font-size: 13px; font-weight: 600; color: var(--white); margin-bottom: 8px; }
+    .email-attach {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(241,90,34,.1);
+      border-radius: 6px;
+      padding: 5px 8px;
+    }
+    .email-attach .icon { font-size: 14px; }
+    .email-attach .fname {
+      font-size: 11px;
+      color: var(--orange-lt);
+      font-family: monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pain-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 100%;
+    }
+    .pain-line {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      opacity: 0;
+      transform: translateX(-18px);
+      transition: opacity .5s ease, transform .5s ease;
+    }
+    .pain-line.in { opacity: 1; transform: translateX(0); }
+    .pain-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .pain-text {
+      font-size: 17px;
+      color: var(--white);
+      line-height: 1.4;
+    }
+    .pain-text em { color: var(--orange); font-style: normal; font-weight: 700; }
+
+    /* ════════════ SCENE 3 – STATEMENT ════════════ */
+    #s3 { flex-direction: column; gap: 24px; }
+
+    .stmt-line {
+      font-size: 38px;
+      font-weight: 900;
+      color: var(--white);
+      text-align: center;
+      opacity: 0;
+      transform: scale(.94);
+      transition: opacity .5s ease, transform .5s ease;
+      line-height: 1.2;
+    }
+    .stmt-line.in { opacity: 1; transform: scale(1); }
+    .stmt-line span { color: var(--orange); }
+
+    .stmt-divider {
+      width: 0;
+      height: 3px;
+      background: var(--orange);
+      border-radius: 2px;
+      transition: width .6s .3s ease;
+    }
+    .stmt-divider.in { width: 80px; }
+
+    /* ════════════ SCENE 4 – BRIDGE ════════════ */
+    #s4 { flex-direction: column; gap: 20px; }
+
+    .bridge-text {
+      font-size: 52px;
+      font-weight: 900;
+      color: var(--white);
+      text-align: center;
+      opacity: 0;
+      letter-spacing: -1px;
+      text-shadow: 0 0 60px rgba(241,90,34,.5);
+      transition: opacity .7s ease;
+    }
+    .bridge-text.in { opacity: 1; }
+    .bridge-text span { color: var(--orange); }
+
+    .bridge-sub {
+      font-size: 20px;
+      color: var(--gray);
+      text-align: center;
+      opacity: 0;
+      transition: opacity .6s .4s ease;
+    }
+    .bridge-sub.in { opacity: 1; }
+
+    /* ════════════ SCENE 5 – SOLUTION ════════════ */
+    #s5 {
+      align-items: stretch;
+      gap: 0;
+      padding: 32px 48px 0;
+    }
+
+    .sol-left {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 20px;
+      padding-right: 36px;
+    }
+    .sol-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(241,90,34,.15);
+      border: 1px solid rgba(241,90,34,.3);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--orange-lt);
+      letter-spacing: .5px;
+      opacity: 0;
+      transition: opacity .5s ease;
+      align-self: flex-start;
+    }
+    .sol-tag.in { opacity: 1; }
+    .sol-h {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--white);
+      line-height: 1.25;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity .5s .1s ease, transform .5s .1s ease;
+    }
+    .sol-h.in { opacity: 1; transform: translateY(0); }
+    .sol-h span { color: var(--orange); }
+
+    .sol-feats {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sol-feat {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transform: translateX(-14px);
+      transition: opacity .45s ease, transform .45s ease;
+    }
+    .sol-feat.in { opacity: 1; transform: translateX(0); }
+    .feat-check {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: rgba(241,90,34,.2);
+      border: 1px solid var(--orange);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .sol-feat p { font-size: 15px; color: var(--white); }
+    .sol-feat p span { color: var(--blue-light); font-weight: 600; }
+
+    /* file manager mock */
+    .file-mgr {
+      width: 380px;
+      background: #0B1525;
+      border: 1px solid rgba(40,85,200,.35);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 60px rgba(27,63,160,.25);
+      opacity: 0;
+      transform: translateX(24px);
+      transition: opacity .6s ease, transform .6s ease;
+      flex-shrink: 0;
+    }
+    .file-mgr.in { opacity: 1; transform: translateX(0); }
+    .mgr-header {
+      background: #0D1A30;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(40,85,200,.2);
+    }
+    .mgr-header span {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gray);
+      letter-spacing: .5px;
+    }
+    .mgr-badge {
+      margin-left: auto;
+      background: rgba(56,161,105,.2);
+      border: 1px solid rgba(56,161,105,.4);
+      border-radius: 10px;
+      padding: 2px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #68D391;
+    }
+    .mgr-row {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(40,85,200,.1);
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .4s ease, transform .4s ease;
+    }
+    .mgr-row.in { opacity: 1; transform: translateY(0); }
+    .mgr-row:last-child { border-bottom: none; }
+    .mgr-row .fname { color: var(--white); font-family: monospace; flex: 1; font-size: 12px; }
+    .mgr-row .ver   { color: var(--blue-light); font-size: 11px; font-weight: 700; }
+    .mgr-row .who   { color: var(--gray); font-size: 11px; margin-left: auto; }
+    .mgr-row.active-row { background: rgba(27,63,160,.18); border-radius: 6px; }
+    .mgr-row.active-row .fname { color: var(--orange-lt); }
+    .live-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse-g 1.5s ease infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse-g {
+      0%,100% { box-shadow: 0 0 0 0 rgba(56,161,105,.5); }
+      50%      { box-shadow: 0 0 0 5px rgba(56,161,105,0); }
+    }
+
+    /* ════════════ SCENE 6 – PROMISE ════════════ */
+    #s6 { flex-direction: column; gap: 20px; }
+
+    .promise-icon {
+      font-size: 64px;
+      opacity: 0;
+      transform: scale(.7);
+      transition: opacity .5s ease, transform .5s ease;
+      filter: drop-shadow(0 0 20px rgba(241,90,34,.5));
+    }
+    .promise-icon.in { opacity: 1; transform: scale(1); }
+
+    .promise-h {
+      font-size: 36px;
+      font-weight: 900;
+      color: var(--white);
+      text-align: center;
+      line-height: 1.2;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity .5s .15s ease, transform .5s .15s ease;
+    }
+    .promise-h.in { opacity: 1; transform: translateY(0); }
+    .promise-h span { color: var(--orange); }
+
+    .promise-sub {
+      font-size: 20px;
+      color: var(--gray);
+      text-align: center;
+      opacity: 0;
+      transition: opacity .5s .35s ease;
+    }
+    .promise-sub.in { opacity: 1; }
+
+    /* ════════════ SCENE 7 – CTA ════════════ */
+    #s7 { flex-direction: column; gap: 24px; }
+
+    /* pulse rings */
+    .rings {
+      position: absolute;
+      width: 500px; height: 500px;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      pointer-events: none;
+    }
+    .ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(27,63,160,.3);
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      animation: ringOut 3.5s ease-out infinite;
+    }
+    .ring:nth-child(2) { animation-delay: 1.2s; }
+    .ring:nth-child(3) { animation-delay: 2.4s; }
+    @keyframes ringOut {
+      0%   { width:60px;  height:60px;  opacity:.6; }
+      100% { width:500px; height:500px; opacity:0; }
+    }
+
+    .cta-logo {
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity .5s ease, transform .5s ease;
+    }
+    .cta-logo.in { opacity: 1; transform: translateY(0); }
+    .cta-logo img { height: 70px; width: auto; }
+
+    .cta-old {
+      font-family: 'Cascadia Code', monospace;
+      font-size: 18px;
+      color: var(--gray);
+      text-decoration: line-through;
+      text-align: center;
+      opacity: 0;
+      transition: opacity .5s ease;
+    }
+    .cta-old.in { opacity: 1; }
+
+    .cta-new {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--white);
+      text-align: center;
+      opacity: 0;
+      transform: scale(.94);
+      transition: opacity .5s .15s ease, transform .5s .15s ease;
+    }
+    .cta-new.in { opacity: 1; transform: scale(1); }
+    .cta-new span { color: var(--orange); }
+
+    .cta-btn {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--orange), #C84010);
+      border-radius: 50px;
+      padding: 16px 48px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: .3px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity .5s .3s ease, transform .5s .3s ease;
+      box-shadow: 0 0 40px rgba(241,90,34,.4);
+      text-align: center;
+    }
+    .cta-btn.in { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+<div id="canvas">
+  <div class="bg-grid"></div>
+
+  <!-- PROGRESS -->
+  <div id="prog-track"><div id="prog-bar"></div></div>
+
+  <!-- LOGO -->
+  <div id="top-logo">
+    <img src="https://www.kenesto.com/wp-content/uploads/2021/11/Kenesto_2C_Logo.png" alt="Kenesto" />
+  </div>
+
+  <!-- DOTS (7 scenes) -->
+  <div id="dots">
+    <div class="dot on"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+  </div>
+
+  <!-- SUBTITLES -->
+  <div id="subs"><span id="sub-text"></span></div>
+
+  <!-- ══ SCENE 1 – HOOK ══ -->
+  <div class="scene active" id="s1">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div class="terminal" id="term">
+        <div class="term-bar">
+          <div class="term-dot td-red"></div>
+          <div class="term-dot td-yel"></div>
+          <div class="term-dot td-grn"></div>
+        </div>
+        <div class="term-prompt">📁 /projects/bridge-assembly/</div>
+        <div class="term-filename" id="typewriter"><span class="cursor"></span></div>
+        <div class="s1-files" id="s1-files">
+          <div class="s1-file" id="f1">📄 bridge_v1.dwg <span class="badge b-old">OLD</span></div>
+          <div class="s1-file" id="f2">📄 bridge_v3_final.dwg <span class="badge b-old">OLD</span></div>
+          <div class="s1-file" id="f3">📄 bridge_v3_final_REAL.dwg <span class="badge b-who">John?</span></div>
+          <div class="s1-file" id="f4" style="color:#8899BB;">📄 bridge_v7_USE_THIS.dwg <span class="badge b-who">Maya?</span></div>
+        </div>
+      </div>
+      <div class="s1-hook" id="s1-hook">...sound <span>familiar</span>?</div>
+    </div>
+  </div>
+
+  <!-- ══ SCENE 2 – PAIN ══ -->
+  <div class="scene" id="s2">
+    <div style="display:flex;flex-direction:column;gap:22px;width:100%;">
+      <div class="email-grid">
+        <div class="email-card" id="em1" style="--rot:-2deg">
+          <div class="email-from">From: john@company.com</div>
+          <div class="email-subj">Re: Latest design file</div>
+          <div class="email-attach"><span class="icon">📎</span><span class="fname">bridge_final.dwg</span></div>
+        </div>
+        <div class="email-card" id="em2" style="--rot:1.5deg">
+          <div class="email-from">From: sara@company.com</div>
+          <div class="email-subj">Re: Re: Latest design file</div>
+          <div class="email-attach"><span class="icon">📎</span><span class="fname">bridge_final_v2.dwg</span></div>
+        </div>
+        <div class="email-card" id="em3" style="--rot:-1deg">
+          <div class="email-from">From: mike@company.com</div>
+          <div class="email-subj">Re: Re: Re: Latest design</div>
+          <div class="email-attach"><span class="icon">📎</span><span class="fname">bridge_FINAL_USE.dwg</span></div>
+        </div>
+        <div class="email-card" id="em4" style="--rot:2deg">
+          <div class="email-from">From: anna@company.com</div>
+          <div class="email-subj">which version is current??</div>
+          <div class="email-attach"><span class="icon">⚠️</span><span class="fname" style="color:var(--red)">nobody knows</span></div>
+        </div>
+      </div>
+      <div class="pain-lines">
+        <div class="pain-line" id="pl1">
+          <span class="pain-icon">📧</span>
+          <p class="pain-text">Emailing files <em>back and forth</em></p>
+        </div>
+        <div class="pain-line" id="pl2">
+          <span class="pain-icon">💾</span>
+          <p class="pain-text">Saving <em>over</em> each other's work</p>
+        </div>
+        <div class="pain-line" id="pl3">
+          <span class="pain-icon">❓</span>
+          <p class="pain-text">Nobody knows which version is <em>real</em></p>
+        </div>
+        <div class="pain-line" id="pl4">
+          <span class="pain-icon">⚠️</span>
+          <p class="pain-text">And somewhere in that chaos — a <em>mistake slips through</em></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SCENE 3 – STATEMENT ══ -->
+  <div class="scene" id="s3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+      <div class="stmt-line" id="st1">That's not a workflow.</div>
+      <div class="stmt-divider" id="st-div"></div>
+      <div class="stmt-line" id="st2">That's a <span>guessing game.</span></div>
+    </div>
+  </div>
+
+  <!-- ══ SCENE 4 – BRIDGE ══ -->
+  <div class="scene" id="s4">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+      <div class="bridge-text" id="br1">There's a <span>better way.</span></div>
+      <div class="bridge-sub" id="br2">And it's built for engineers.</div>
+    </div>
+  </div>
+
+  <!-- ══ SCENE 5 – SOLUTION ══ -->
+  <div class="scene" id="s5">
+    <div class="sol-left">
+      <div class="sol-tag" id="sol-tag">✦ THE SOLUTION</div>
+      <div class="sol-h" id="sol-h">
+        <span>Kenesto</span> gives engineering teams<br>
+        one place for every file.
+      </div>
+      <div class="sol-feats">
+        <div class="sol-feat" id="sf1">
+          <div class="feat-check">✓</div>
+          <p><span>Full version control</span> — built for how engineers work</p>
+        </div>
+        <div class="sol-feat" id="sf2">
+          <div class="feat-check">✓</div>
+          <p><span>One source of truth.</span> Always.</p>
+        </div>
+        <div class="sol-feat" id="sf3">
+          <div class="feat-check">✓</div>
+          <p>No duplicates. No confusion. <span>No rework.</span></p>
+        </div>
+      </div>
+    </div>
+    <div class="file-mgr" id="fmgr">
+      <div class="mgr-header">
+        <span>📁 bridge-assembly /</span>
+        <div class="mgr-badge">✓ Live Sync</div>
+      </div>
+      <div class="mgr-row" id="mr1">
+        <div class="live-dot"></div>
+        <span class="fname">bridge_assembly.dwg</span>
+        <span class="ver">v12</span>
+        <span class="who">Maya · now</span>
+      </div>
+      <div class="mgr-row active-row" id="mr2">
+        <div class="live-dot"></div>
+        <span class="fname">bridge_assembly.dwg</span>
+        <span class="ver">v11</span>
+        <span class="who">John · 2h ago</span>
+      </div>
+      <div class="mgr-row" id="mr3">
+        <span style="width:7px;flex-shrink:0"></span>
+        <span class="fname">bridge_assembly.dwg</span>
+        <span class="ver">v10</span>
+        <span class="who">Sara · yesterday</span>
+      </div>
+      <div class="mgr-row" id="mr4">
+        <span style="width:7px;flex-shrink:0"></span>
+        <span class="fname">bridge_assembly.dwg</span>
+        <span class="ver">v9</span>
+        <span class="who">Mike · 3d ago</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SCENE 6 – PROMISE ══ -->
+  <div class="scene" id="s6">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+      <div class="promise-icon" id="pi">✅</div>
+      <div class="promise-h" id="ph">
+        Everyone works on the <span>right file.</span><br>Every time.
+      </div>
+      <div class="promise-sub" id="ps">Built by engineers. For engineers.</div>
+    </div>
+  </div>
+
+  <!-- ══ SCENE 7 – CTA ══ -->
+  <div class="scene" id="s7">
+    <div class="rings">
+      <div class="ring"></div>
+      <div class="ring"></div>
+      <div class="ring"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:18px;z-index:2;">
+      <div class="cta-logo" id="cta-logo">
+        <img src="https://www.kenesto.com/wp-content/uploads/2021/11/Kenesto_2C_Logo.png" alt="Kenesto" />
+      </div>
+      <div class="cta-old" id="cta-old">Stop working in "final_v7_really_final.dwg"</div>
+      <div class="cta-new" id="cta-new">Start working with <span>control.</span></div>
+      <div class="cta-btn" id="cta-btn">
+        Start your free trial → kenesto.com
+      </div>
+    </div>
+  </div>
+
+  <!-- START OVERLAY -->
+  <div id="overlay">
+    <img src="https://www.kenesto.com/wp-content/uploads/2021/11/Kenesto_2C_Logo.png" alt="Kenesto" />
+    <button id="play-btn">▶ Play Ad with Voiceover</button>
+    <p>57-second LinkedIn marketing ad • Click to start</p>
+  </div>
+</div>
+
+<script>
+  /* ── helpers ── */
+  const q   = id  => document.getElementById(id);
+  const qsa = sel => document.querySelectorAll(sel);
+  function show(el) { if (el) el.classList.add('in'); }
+
+  /* ── scenes ── */
+  function go(idx) {
+    qsa('.scene').forEach((s,i) => s.classList.toggle('active', i === idx));
+    qsa('.dot').forEach((d,i)   => d.classList.toggle('on',     i === idx));
+  }
+
+  /* ── subtitles ── */
+  const subEl = q('sub-text');
+  let   subT  = null;
+  function sub(text, ms) {
+    clearTimeout(subT);
+    subEl.textContent = text;
+    subEl.classList.add('show');
+    subT = setTimeout(() => subEl.classList.remove('show'), ms);
+  }
+
+  /* ── typewriter ── */
+  const FILENAME = 'final_v7_really_final.dwg';
+  function typewrite(cb) {
+    const tw = q('typewriter');
+    let i = 0;
+    function step() {
+      if (i <= FILENAME.length) {
+        tw.innerHTML = FILENAME.slice(0, i) + '<span class="cursor"></span>';
+        i++;
+        setTimeout(step, 65);
+      } else if (cb) cb();
+    }
+    step();
+  }
+
+  /* ── voiceover ── */
+  const LINES = [
+    { at: 400,   dur: 7000,  text: '"final_v7_really_final.dwg" — sound familiar?' },
+    { at: 8000,  dur: 12000, text: 'Your team is emailing files back and forth. Saving over each other\'s work. Nobody knows which version is the real one. And somewhere in that chaos — a mistake slips through.' },
+    { at: 20000, dur: 5000,  text: "That's not a workflow. That's a guessing game." },
+    { at: 25500, dur: 3000,  text: "There's a better way." },
+    { at: 29000, dur: 13000, text: 'Kenesto gives engineering teams one place for every file — with full version control, built for how engineers actually work. One source of truth. Always. No duplicates. No confusion. No rework.' },
+    { at: 43000, dur: 5000,  text: 'Everyone works on the right file. Every time.' },
+    { at: 49000, dur: 8000,  text: 'Stop working in "final_v7". Start working with control.' },
+  ];
+
+  function speak(text) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang  = 'en-US';
+    u.rate  = 0.87;
+    u.pitch = 1.0;
+    const voices = speechSynthesis.getVoices();
+    const v = voices.find(v => v.lang.startsWith('en') && /male|david|mark|guy|daniel/i.test(v.name))
+           || voices.find(v => v.lang.startsWith('en'));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+
+  /* ══════════════════════════════════════════
+     MAIN START
+  ══════════════════════════════════════════ */
+  const TOTAL = 57000;
+
+  q('play-btn').addEventListener('click', () => {
+    const ov = q('overlay');
+    ov.classList.add('gone');
+    setTimeout(() => ov.remove(), 600);
+
+    speechSynthesis.cancel();
+
+    /* progress */
+    const bar = q('prog-bar');
+    const t0  = Date.now();
+    (function tick() {
+      const pct = Math.min(((Date.now()-t0)/TOTAL)*100,100);
+      bar.style.width = pct+'%';
+      if (pct < 100) requestAnimationFrame(tick);
+    })();
+
+    /* logo */
+    setTimeout(() => show(q('top-logo')), 400);
+
+    /* voiceover + subs */
+    LINES.forEach(({ at, dur, text }) =>
+      setTimeout(() => { speak(text); sub(text, dur); }, at)
+    );
+
+    /* ════ SCENE 1 – 0-8s ════ */
+    go(0);
+    setTimeout(() => {
+      show(q('term'));
+      setTimeout(() => typewrite(() => {
+        setTimeout(() => show(q('f1')), 100);
+        setTimeout(() => show(q('f2')), 350);
+        setTimeout(() => show(q('f3')), 600);
+        setTimeout(() => show(q('f4')), 900);
+        setTimeout(() => show(q('s1-hook')), 1400);
+      }), 500);
+    }, 300);
+
+    /* ════ SCENE 2 – 8-20s ════ */
+    setTimeout(() => {
+      go(1);
+      setTimeout(() => show(q('em1')), 200);
+      setTimeout(() => show(q('em2')), 450);
+      setTimeout(() => show(q('em3')), 700);
+      setTimeout(() => show(q('em4')), 950);
+      setTimeout(() => show(q('pl1')), 1500);
+      setTimeout(() => show(q('pl2')), 2600);
+      setTimeout(() => show(q('pl3')), 3700);
+      setTimeout(() => show(q('pl4')), 4900);
+    }, 8000);
+
+    /* ════ SCENE 3 – 20-25s ════ */
+    setTimeout(() => {
+      go(2);
+      setTimeout(() => show(q('st1')),   300);
+      setTimeout(() => show(q('st-div')),700);
+      setTimeout(() => show(q('st2')),  1100);
+    }, 20000);
+
+    /* ════ SCENE 4 – 25-29s ════ */
+    setTimeout(() => {
+      go(3);
+      setTimeout(() => show(q('br1')), 300);
+      setTimeout(() => show(q('br2')), 900);
+    }, 25000);
+
+    /* ════ SCENE 5 – 29-43s ════ */
+    setTimeout(() => {
+      go(4);
+      setTimeout(() => show(q('sol-tag')), 200);
+      setTimeout(() => show(q('sol-h')),   500);
+      setTimeout(() => show(q('fmgr')),    400);
+      setTimeout(() => show(q('mr1')),     800);
+      setTimeout(() => show(q('mr2')),    1100);
+      setTimeout(() => show(q('mr3')),    1400);
+      setTimeout(() => show(q('mr4')),    1700);
+      setTimeout(() => show(q('sf1')),    1100);
+      setTimeout(() => show(q('sf2')),    1900);
+      setTimeout(() => show(q('sf3')),    2700);
+    }, 29000);
+
+    /* ════ SCENE 6 – 43-49s ════ */
+    setTimeout(() => {
+      go(5);
+      setTimeout(() => show(q('pi')), 300);
+      setTimeout(() => show(q('ph')), 700);
+      setTimeout(() => show(q('ps')), 1300);
+    }, 43000);
+
+    /* ════ SCENE 7 – 49-57s ════ */
+    setTimeout(() => {
+      go(6);
+      setTimeout(() => show(q('cta-logo')), 300);
+      setTimeout(() => show(q('cta-old')),  800);
+      setTimeout(() => show(q('cta-new')),  1400);
+      setTimeout(() => show(q('cta-btn')),  2100);
+    }, 49000);
+  });
+
+  /* preload voices */
+  speechSynthesis.getVoices();
+  speechSynthesis.addEventListener('voiceschanged', () => speechSynthesis.getVoices());
+</script>
+</body>
+</html>
